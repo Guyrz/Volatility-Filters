@@ -1,6 +1,7 @@
 """Download, clean, cache and load daily closing prices."""
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
@@ -48,6 +49,13 @@ def download_all():
 def load(ticker):
     return pd.read_csv(csv_path(ticker), index_col="Date", parse_dates=True)["Close"]
 
+def log_returns(ticker):
+    # r_t = ln(P_t / P_{t-1}): daily log return from cached closing prices.
+    # The first day has no previous price, so it is NaN and gets dropped.
+    close = load(ticker)
+    r = np.log(close / close.shift(1)).dropna()
+    r.name = "LogReturn"
+    return r
 
 if __name__ == "__main__":
     download_all()

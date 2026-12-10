@@ -1,0 +1,76 @@
+"""Regenerate every figure and number in the project from the cached CSVs."""
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+from scipy.stats import norm
+
+from src.data import TICKERS, load, log_returns
+from src.evaluate import autocorr
+
+FIG_DIR = Path(__file__).resolve().parent / "figures"
+
+def plot_price_and_returns(ticker):
+    # Q2a: price on top, daily log return below, sharing one date axis.
+    close = load(ticker)
+    r = log_returns(ticker)
+    fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True, figsize=(10, 6))
+    ax1.plot(close.index, close)
+    ax1.set_ylabel("Price")
+    ax1.set_title(f"{ticker}: closing price and daily log return")
+    ax2.plot(r.index, r, linewidth=0.5)
+    ax2.set_ylabel("Log return")
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / f"q2a_{ticker}.png", dpi=120)
+    plt.close(fig)
+
+def plot_histogram(ticker):
+    # Q2b: return density vs. the Gaussian with the same mean and std; count 4-std days.
+    r = log_returns(ticker)
+    mu, sigma = r.mean(), r.std()
+    x = np.linspace(r.min(), r.max(), 500)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+    for ax in (ax1, ax2):
+        ax.hist(r, bins=200, density=True, alpha=0.6, label="Log returns")
+        ax.plot(x, norm.pdf(x, mu, sigma), "r", label="Gaussian, same mean and std")
+        ax.set_xlabel("Daily log return")
+    ax1.set_ylabel("Density")
+    ax1.set_title(f"{ticker}: linear scale")
+    ax2.set_yscale("log")
+    ax2.set_ylim(bottom=0.1)
+    ax2.set_title(f"{ticker}: log scale (shows the tails)")
+    ax1.legend()
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / f"q2b_{ticker}.png", dpi=120)
+    plt.close(fig)
+    n_extreme = (abs(r - mu) > 4 * sigma).sum()
+    n_gauss = len(r) * 2 * norm.sf(4)
+    print(f"{ticker}: {n_extreme} days beyond 4 std, Gaussian expects {n_gauss:.2f}")
+
+
+def plot_autocorr(ticker):
+    # Q2c-d: autocorrelation of r and r^2 for lags 1-20, with the no-memory band.
+    r = log_returns(ticker)
+    band = 1.96 / np.sqrt(len(r))
+    lags = np.arange(1, 21)
+    fig, (ax1, ax2) = plt.subplots(1, 2, sharey=True, figsize=(12, 4))
+    for ax, x, name in ((ax1, r, "r"), (ax2, r ** 2, "r squared")):
+        rho = autocorr(x)
+        ax.bar(lags, rho)
+        ax.axhline(band, color="r", linestyle="--")
+        ax.axhline(-band, color="r", linestyle="--")
+        ax.set_title(f"{ticker}: autocorrelation of {name}")
+        ax.set_xlabel("Lag k (days)")
+        print(f"{ticker} {name}: {np.sum(np.abs(rho) > band)} of 20 lags outside the band")
+    ax1.set_ylabel("Sample autocorrelation")
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / f"q2d_{ticker}.png", dpi=120)
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    FIG_DIR.mkdir(exist_ok=True)
+    for ticker in TICKERS:
+        plot_price_and_returns(ticker)
+        plot_histogram(ticker)
+        plot_autocorr(ticker)
