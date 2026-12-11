@@ -7,6 +7,8 @@ from scipy.stats import norm
 
 from src.data import TICKERS, load, log_returns
 from src.evaluate import autocorr
+from scipy.signal import butter, freqz
+from src.filters import sma, ema, butterworth, sma_cutoff, ema_alpha, butter_wn
 
 FIG_DIR = Path(__file__).resolve().parent / "figures"
 
@@ -68,9 +70,41 @@ def plot_autocorr(ticker):
     plt.close(fig)
 
 
+N = 20  # SMA window: the reference for the matched cutoffs
+
+
+def plot_frequency_responses():
+    # Q3d: magnitude responses of the three matched filters, in dB, on one figure.
+    w_c = sma_cutoff(N)
+    alpha = ema_alpha(w_c)
+    filters = {
+        "SMA (FIR)": (np.ones(N) / N, [1]),
+        "EMA (1st-order IIR)": ([alpha], [1, -(1 - alpha)]),
+        "Butterworth (2nd-order IIR)": butter(2, butter_wn(w_c)),
+    }
+    fig, ax = plt.subplots(figsize=(9, 5))
+    for name, (b, a) in filters.items():
+        w, h = freqz(b, a, worN=4096)
+        ax.plot(w[1:], 20 * np.log10(np.abs(h[1:]) + 1e-12), label=name)
+    ax.axhline(-3, color="k", linestyle="--", label="-3 dB")
+    ax.axvline(w_c, color="k", linestyle=":", label=f"cutoff = {w_c:.4f} rad/day")
+    ax.set_xscale("log")
+    ax.set_ylim(-60, 5)
+    ax.set_xlabel("Frequency (rad/day, log scale)")
+    ax.set_ylabel("Magnitude (dB)")
+    ax.set_title(f"Frequency responses, matched to the {N}-day SMA cutoff")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "q3d_frequency_responses.png", dpi=120)
+    plt.close(fig)
+    print(f"cutoff {w_c:.4f} rad/day (period {2 * np.pi / w_c:.1f} days), "
+          f"EMA alpha {alpha:.4f}, Butterworth Wn {butter_wn(w_c):.4f}")
+
+
 if __name__ == "__main__":
     FIG_DIR.mkdir(exist_ok=True)
     for ticker in TICKERS:
         plot_price_and_returns(ticker)
         plot_histogram(ticker)
         plot_autocorr(ticker)
+    plot_frequency_responses()
