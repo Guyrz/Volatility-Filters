@@ -56,3 +56,11 @@ def butter_wn(w_c: float) -> float:
     """Butterworth Wn for a -3 dB cutoff w_c (rad/day). scipy's Wn already is the
     -3 dB point, as a fraction of Nyquist (pi rad/day), so only a unit change."""
     return w_c / np.pi
+
+
+def clip_variance(y: pd.Series, floor: float = 1e-10):
+    """A variance can't be negative, but the Butterworth's overshoot can push its output
+    below zero. Replace every value below a tiny positive floor with the floor, and
+    return the clipped Series together with how many days were clipped."""
+    n_clipped = int((y < floor).sum())
+    return y.clip(lower=floor), n_clipped

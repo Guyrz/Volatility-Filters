@@ -8,7 +8,7 @@ from scipy.stats import norm
 from src.data import TICKERS, load, log_returns
 from src.evaluate import autocorr
 from scipy.signal import butter, freqz
-from src.filters import sma, ema, butterworth, sma_cutoff, ema_alpha, butter_wn
+from src.filters import sma, ema, butterworth, sma_cutoff, ema_alpha, butter_wn, clip_variance
 
 FIG_DIR = Path(__file__).resolve().parent / "figures"
 
@@ -127,6 +127,16 @@ def plot_volatility_estimates(ticker="SPY", year="2020"):
         plt.close(fig)
 
 
+def count_negative_variance():
+    # Q3e: how often the matched Butterworth outputs a variance below a tiny positive floor.
+    Wn = butter_wn(sma_cutoff(N))
+    for ticker in TICKERS:
+        y = butterworth(log_returns(ticker) ** 2, Wn)
+        _, n_clipped = clip_variance(y)
+        print(f"{ticker}: Butterworth clipped on {n_clipped} of {len(y)} days, "
+              f"lowest value {y.min():.2e}")
+
+
 if __name__ == "__main__":
     FIG_DIR.mkdir(exist_ok=True)
     for ticker in TICKERS:
@@ -135,3 +145,4 @@ if __name__ == "__main__":
         plot_autocorr(ticker)
     plot_frequency_responses()
     plot_volatility_estimates()
+    count_negative_variance()
