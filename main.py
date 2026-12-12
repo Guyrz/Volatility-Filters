@@ -101,6 +101,32 @@ def plot_frequency_responses():
           f"EMA alpha {alpha:.4f}, Butterworth Wn {butter_wn(w_c):.4f}")
 
 
+def plot_volatility_estimates(ticker="SPY", year="2020"):
+        # Q3d: the three volatility estimates (sqrt of filtered r^2) over one year.
+        # Filter the full history first, so every filter is warmed up when the year starts.
+        r = log_returns(ticker)
+        x = r ** 2
+        w_c = sma_cutoff(N)
+        estimates = {
+            "SMA": sma(x, N),
+            "EMA": ema(x, ema_alpha(w_c)),
+            "Butterworth": butterworth(x, butter_wn(w_c)),
+        }
+        fig, ax = plt.subplots(figsize=(10, 5))
+        ax.bar(r.loc[year].index, r.loc[year].abs(), color="lightgray", width=1.0,
+               label="|daily return|")
+        for name, y in estimates.items():
+            sigma = np.sqrt(y).loc[year]
+            ax.plot(sigma.index, sigma, label=name)
+            print(f"{name}: peak {sigma.max():.4f} on {sigma.idxmax().date()}")
+        ax.set_ylabel("Daily volatility")
+        ax.set_title(f"{ticker} {year}: volatility estimates from the three matched filters")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(FIG_DIR / f"q3d_volatility_{ticker}.png", dpi=120)
+        plt.close(fig)
+
+
 if __name__ == "__main__":
     FIG_DIR.mkdir(exist_ok=True)
     for ticker in TICKERS:
@@ -108,3 +134,4 @@ if __name__ == "__main__":
         plot_histogram(ticker)
         plot_autocorr(ticker)
     plot_frequency_responses()
+    plot_volatility_estimates()
