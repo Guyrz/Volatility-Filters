@@ -110,7 +110,7 @@ def plot_volatility_estimates(ticker="SPY", year="2020"):
         estimates = {
             "SMA": sma(x, N),
             "EMA": ema(x, ema_alpha(w_c)),
-            "Butterworth": butterworth(x, butter_wn(w_c)),
+            "Butterworth": clip_variance(butterworth(x, butter_wn(w_c)))[0],
         }
         fig, ax = plt.subplots(figsize=(10, 5))
         ax.bar(r.loc[year].index, r.loc[year].abs(), color="lightgray", width=1.0,
