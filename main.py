@@ -6,7 +6,8 @@ import numpy as np
 from scipy.stats import norm
 
 from src.data import TICKERS, load, log_returns
-from src.evaluate import autocorr
+from src.evaluate import autocorr, r2_oos
+from src.forecast import realized_variance, historical_variance, walk_forward
 from scipy.signal import butter, freqz
 from src.filters import sma, ema, butterworth, sma_cutoff, ema_alpha, butter_wn, clip_variance
 
@@ -137,6 +138,29 @@ def count_negative_variance():
               f"lowest value {y.min():.2e}")
 
 
+def forecast_spy_ema():
+    # Q4: walk-forward forecast of next week's variance from the matched EMA on SPY,
+    # scored against the historical-variance baseline, plus the forecast plot.
+    r = log_returns("SPY")
+    y = ema(r ** 2, ema_alpha(sma_cutoff(N)))
+    rv = realized_variance(r)
+    baseline = historical_variance(r)
+    forecast, _ = walk_forward(y, rv)
+    print(f"SPY, EMA: out-of-sample R^2 = {r2_oos(rv, forecast, baseline):.3f}")
+
+    oos = forecast.notna()  # only the days that got an out-of-sample forecast
+    fig, ax = plt.subplots(figsize=(11, 5))
+    ax.plot(np.sqrt(rv[oos]), color="lightgray", linewidth=0.8, label="Realized (next 5 days)")
+    ax.plot(np.sqrt(forecast[oos]), linewidth=0.9, label="EMA forecast")
+    ax.plot(np.sqrt(baseline[oos]), "k--", linewidth=1, label="Baseline (historical)")
+    ax.set_ylabel("Daily volatility")
+    ax.set_title("SPY: walk-forward forecast vs realized volatility")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "q4_forecast_SPY.png", dpi=120)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     FIG_DIR.mkdir(exist_ok=True)
     for ticker in TICKERS:
@@ -146,3 +170,4 @@ if __name__ == "__main__":
     plot_frequency_responses()
     plot_volatility_estimates()
     count_negative_variance()
+    forecast_spy_ema()
